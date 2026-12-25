@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-P19SMHHC9K"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-P19SMHHC9K');
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>福岡グルメメモ（地図付き）</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<style>
+  :root {
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --surface-sub: #f3ede4;
+    --border: #e5dccf;
+    --text: #2a241d;
+    --muted: #6e6357;
+    --accent: #c94e2a;
+    --accent-soft: #faeae5;
+    --accent-dark: #a63d1f;
+    --map-bg: #eef4fb;
+    --map-text: #1b5fb5;
+    --closed-bg: #f6e7e7;
+    --closed-text: #a32a2a;
+    --shadow: 0 2px 10px rgba(42, 36, 29, 0.05);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    background: linear-gradient(135deg, #2d2520 0%, #44342b 100%);
+    color: #fff;
+    padding: 16px 16px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.14);
+  }
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.24rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .subtitle {
+    font-size: 0.76rem;
+    color: #d9cdc2;
+    margin-top: 2px;
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .btn-add {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-add:hover { background: var(--accent-dark); }
+  .btn-ghost {
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.2); }
+
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 14px 16px 64px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow);
+    margin-bottom: 14px;
+  }
+
+  .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .search-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 9px 13px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.92rem;
+    background: #fcfaf7;
+    color: var(--text);
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--accent);
+    background: #fff;
+  }
+  .toggle-closed {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.84rem;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .btn-reset {
+    background: var(--surface-sub);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .btn-reset:hover { background: #e8dfd2; }
+
+  .filter-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 8px 0 5px;
+    letter-spacing: 0.04em;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.12s;
+  }
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .chip.area.active {
+    color: #fff;
+    border-color: transparent;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .chip.active .dot {
+    box-shadow: 0 0 0 1.5px rgba(255,255,255,0.85);
+  }
+  .chip .cnt {
+    font-size: 0.7rem;
+    opacity: 0.75;
+    background: rgba(0,0,0,0.06);
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .chip.active .cnt {
+    background: rgba(255,255,255,0.22);
+    opacity: 1;
+  }
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 4px 2px 12px;
+  }
+  .summary-text {
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  .summary-text strong {
+    color: var(--text);
+    font-size: 1.05rem;
+  }
+  .view-tabs {
+    display: inline-flex;
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .view-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .view-tab.active {
+    background: #fff;
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  /* Map */
+  .map-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    margin-bottom: 14px;
+  }
+  #map {
+    width: 100%;
+    height: 440px;
+    z-index: 1;
+  }
+  body.view-map #map {
+    height: 68vh;
+    min-height: 420px;
+  }
+  body.view-list .map-panel {
+    display: none;
+  }
+  body.view-map .grid {
+    display: none;
+  }
+  .map-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 0.76rem;
+    color: var(--muted);
+    background: #fcfaf7;
+    border-top: 1px solid var(--border);
+  }
+  .leaflet-popup-content {
+    margin: 10px 12px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+  .pop-title {
+    font-weight: 700;
+    font-size: 0.94rem;
+    margin-bottom: 3px;
+    color: var(--text);
+  }
+  .pop-meta {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .pop-link {
+    display: inline-block;
+    margin-top: 5px;
+    color: #1b5fb5;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .pop-link:hover { text-decoration: underline; }
+
+  /* Cards */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 16px rgba(42, 36, 29, 0.09);
+  }
+  .card.is-closed {
+    opacity: 0.65;
+    background: #f9f6f6;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge-area { color: #fff; }
+  .badge-genre { background: var(--accent-soft); color: var(--accent-dark); }
+  .badge-closed { background: var(--closed-bg); color: var(--closed-text); }
+  .badge-custom { background: #e6f4ea; color: #1f6b36; }
+
+  .card-addr {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .card-note {
+    font-size: 0.78rem;
+    color: #554c42;
+    background: #f7f3ec;
+    border-radius: 8px;
+    padding: 5px 8px;
+  }
+  .card-actions {
+    margin-top: auto;
+    padding-top: 4px;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .btn-map, .btn-focus {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .btn-map {
+    background: var(--map-bg);
+    color: var(--map-text);
+  }
+  .btn-map:hover { background: #dce9f8; }
+  .btn-focus {
+    background: var(--surface-sub);
+    color: var(--text);
+  }
+  .btn-focus:hover { background: #e6dccd; }
+  .btn-del {
+    margin-left: auto;
+    background: transparent;
+    border: none;
+    color: #a32a2a;
+    font-size: 0.76rem;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 36px 16px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 60;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 440px;
+    padding: 20px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.2);
+  }
+  .modal h2 { margin: 0 0 6px; font-size: 1.08rem; }
+  .modal p { margin: 0 0 12px; font-size: 0.8rem; color: var(--muted); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-family: inherit;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .toast {
+    position: fixed;
+    bottom: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2a241d;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    display: none;
+    z-index: 80;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+  }
+  .notice-banner {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(45, 37, 32, 0.94);
+    color: #f5efe6;
+    text-align: center;
+    font-size: 0.75rem;
+    padding: 7px 12px;
+    z-index: 40;
+    letter-spacing: 0.02em;
+    box-shadow: 0 -2px 8px rgba(0,0,0,0.12);
+  }
+
+  @media (max-width: 640px) {
+    header { position: static; }
+    #map { height: 320px; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body class="view-both">
+
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>福岡グルメメモ</h1>
+      <div class="subtitle">ジャンル・エリアで絞り込み＆地図連動（186件／地図ピン 168件）</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost" id="btnCopyCustom" style="display:none;">追加分コピー</button>
+      <button class="btn-add" id="btnOpenModal">＋ お店をメモ追加</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="search-row">
+      <input type="text" id="searchInput" class="search-input" placeholder="店名・住所・メモで検索（例：西新、カツ丼、水炊き）">
+      <label class="toggle-closed">
+        <input type="checkbox" id="hideClosed" checked>
+        閉店・閉館を隠す
+      </label>
+      <button class="btn-reset" id="btnReset">条件クリア</button>
+    </div>
+
+    <div class="filter-label">ジャンルで絞り込む</div>
+    <div class="chips" id="catChips"></div>
+
+    <div class="filter-label" style="margin-top:10px;">エリア（区）で絞り込む</div>
+    <div class="chips" id="areaChips"></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="summary-text">
+      表示中：<strong id="resultCount">0</strong> 件（地図ピン <strong id="pinCount">0</strong> 件）
+      <span id="activeFilterText" style="margin-left:8px;"></span>
+    </div>
+    <div class="view-tabs" role="tablist">
+      <button class="view-tab active" data-view="both">地図＋一覧</button>
+      <button class="view-tab" data-view="map">地図のみ</button>
+      <button class="view-tab" data-view="list">一覧のみ</button>
+    </div>
+  </div>
+
+  <section class="map-panel" id="mapPanel">
+    <div id="map"></div>
+    <div class="map-footer">
+      <span>※ ピンは住所からおおよその位置を表示しています。正確な場所はポップアップ内の「Googleマップで開く」から確認できます。</span>
+      <span>地図データ：国土地理院タイル</span>
+    </div>
+  </section>
+
+  <div class="grid" id="cardGrid"></div>
+</main>
+
+<!-- Add Memo Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h2>気になるお店をメモ追加</h2>
+    <p>この端末のブラウザに一時保存されます。「追加分コピー」でチャットに貼れば、住所・地図ピンも含めて本体へ正式反映できます。</p>
+    <div class="field">
+      <label>店名 *</label>
+      <input type="text" id="mName" placeholder="例：〇〇ラーメン">
+    </div>
+    <div class="field">
+      <label>ジャンル</label>
+      <select id="mCat"></select>
+    </div>
+    <div class="field">
+      <label>エリア（おおよそでOK）</label>
+      <select id="mArea"></select>
+    </div>
+    <div class="field">
+      <label>メモ（メニュー・気づき等）</label>
+      <textarea id="mNote" rows="2" placeholder="例：SNSで見かけた、ランチ限定など"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-reset" id="btnCloseModal">キャンセル</button>
+      <button class="btn-primary" id="btnSaveCustom">追加する</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="notice-banner">営業時間・価格等は変更されるため訪問前に公式情報をご確認ください。</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const BASE_DATA = [{"id": 1, "area": "早良区", "name": "長崎ちゃんぽん マルコウ", "addr": "福岡県福岡市早良区西新5-4-1", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "メモ: 西新 ちゃんぽん マルコウ", "closed": false, "hasAddr": true, "lat": 33.581825, "lng": 130.357605}, {"id": 2, "area": "早良区", "name": "焼肉 極味や 西新駅前店", "addr": "福岡県福岡市早良区西新4-9-18-8", "genre": "焼肉・ハンバーグ", "cats": ["焼肉・肉", "ハンバーグ・ステーキ"], "note": "重複メモあり（極みや / 極みやハンバーグ）", "closed": false, "hasAddr": true, "lat": 33.582745, "lng": 130.358734}, {"id": 3, "area": "早良区", "name": "茶しゃぶ わび助 西新店", "addr": "福岡県福岡市早良区祖原4-1", "genre": "しゃぶしゃぶ", "cats": ["和食・カレー・他"], "note": "重複メモあり（わびすけ / わび助）", "closed": false, "hasAddr": true, "lat": 33.579327, "lng": 130.359299}, {"id": 4, "area": "早良区", "name": "博多天ぷら のぼせもん", "addr": "福岡県福岡市早良区西新5-1-11 1F", "genre": "天ぷら", "cats": ["和食・カレー・他"], "note": "メモ: 西新", "closed": false, "hasAddr": true, "lat": 33.582325, "lng": 130.357559}, {"id": 5, "area": "早良区", "name": "長崎ちゃんぽん あっちゃん亭", "addr": "福岡県福岡市早良区西新5-1-23 第2山口ビル1F", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "メモ: 西新", "closed": false, "hasAddr": true, "lat": 33.582458, "lng": 130.356537}, {"id": 6, "area": "早良区", "name": "中国北方料理 知味観（しみかん）", "addr": "福岡県福岡市早良区西新5-15-19 コアロードマルスギ1F", "genre": "中華", "cats": ["中華"], "note": "メモ: 西新", "closed": false, "hasAddr": true, "lat": 33.581924, "lng": 130.355362}, {"id": 7, "area": "早良区", "name": "博多八昌 西新店", "addr": "福岡県福岡市早良区西新4-6-6 ロマネスク西新第5 1F", "genre": "お好み焼き", "cats": ["お好み焼き・鉄板"], "note": "メモ: 広島お好み焼き", "closed": false, "hasAddr": true, "lat": 33.582321, "lng": 130.360611}, {"id": 8, "area": "早良区", "name": "とんかつ光 西新店", "addr": "福岡県福岡市早良区西新4-8-42 西新PLACE 1F", "genre": "とんかつ", "cats": ["とんかつ"], "note": "重複メモあり", "closed": false, "hasAddr": true, "lat": 33.58287, "lng": 130.359192}, {"id": 9, "area": "早良区", "name": "博多ラーメン しばらく 西新本店", "addr": "福岡県福岡市早良区西新1-11-24 ゼニヤビル1F", "genre": "ラーメン", "cats": ["ラーメン"], "note": "※他に福重店・平和台店あり", "closed": false, "hasAddr": true, "lat": 33.583614, "lng": 130.360947}, {"id": 10, "area": "早良区", "name": "ブルース軒", "addr": "福岡県福岡市早良区西新4-9-17-2", "genre": "ラーメン", "cats": ["ラーメン"], "note": "昼11:00〜14:30・日曜定休（醤油中華そば・油そば／西新 新しいラーメン）", "closed": false, "hasAddr": true, "lat": 33.582787, "lng": 130.358826}, {"id": 11, "area": "早良区", "name": "とんかつ 千寿", "addr": "福岡県福岡市早良区高取2-13-1 大産高取マンション1F", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: 藤崎", "closed": false, "hasAddr": true, "lat": 33.57774, "lng": 130.349075}, {"id": 12, "area": "早良区", "name": "福の季", "addr": "福岡県福岡市早良区高取2-18-16", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: 藤崎", "closed": false, "hasAddr": true, "lat": 33.581615, "lng": 130.350037}, {"id": 13, "area": "早良区", "name": "豚白湯創作麺処 友池", "addr": "福岡県福岡市早良区昭代3-12-20", "genre": "ラーメン", "cats": ["ラーメン"], "note": "メモ: 藤崎", "closed": false, "hasAddr": true, "lat": 33.576687, "lng": 130.348938}, {"id": 14, "area": "早良区", "name": "山乃薫", "addr": "福岡県福岡市早良区室見3-12-34 クレディ室見1F", "genre": "和食・割烹", "cats": ["和食・カレー・他"], "note": "メモ: 室見駅", "closed": false, "hasAddr": true, "lat": 33.577297, "lng": 130.343201}, {"id": 15, "area": "早良区", "name": "食堂ビュヴール ケイ", "addr": "福岡県福岡市早良区室見4-24-21", "genre": "ビストロ", "cats": ["洋食・イタリアン等"], "note": "メモ: 室見", "closed": false, "hasAddr": true, "lat": 33.580437, "lng": 130.340714}, {"id": 16, "area": "早良区", "name": "長喜園 南庄店", "addr": "福岡県福岡市早良区南庄2-21-23-1", "genre": "中華・皿うどん", "cats": ["ちゃんぽん・皿うどん", "中華", "うどん・そば"], "note": "重複メモあり（長喜園 / 長喜園 皿うどん 南庄）", "closed": false, "hasAddr": true, "lat": 33.574871, "lng": 130.336853}, {"id": 17, "area": "早良区", "name": "福寿飯店", "addr": "福岡県福岡市早良区南庄2-5-7 サンライト石橋1F", "genre": "中華", "cats": ["中華"], "note": "メモ: 南庄", "closed": false, "hasAddr": true, "lat": 33.575653, "lng": 130.338959}, {"id": 18, "area": "早良区", "name": "創作料理 バル勝本", "addr": "福岡県福岡市早良区南庄6-5-6", "genre": "創作料理・バル", "cats": ["洋食・イタリアン等"], "note": "", "closed": false, "hasAddr": true, "lat": 33.577511, "lng": 130.3367}, {"id": 19, "area": "早良区", "name": "博多長浜ラーメン 風靡 原本店", "addr": "福岡県福岡市早良区原4-25-12", "genre": "ラーメン", "cats": ["ラーメン"], "note": "※複数店舗あり（代表として原本店）", "closed": false, "hasAddr": true, "lat": 33.567215, "lng": 130.34082}, {"id": 20, "area": "早良区", "name": "天山食堂", "addr": "福岡県福岡市早良区原1-13-1", "genre": "中華・食堂・ちゃんぽん", "cats": ["ちゃんぽん・皿うどん", "中華"], "note": "11:00〜15:00 / 17:00〜20:00頃・日祝（水）定休", "closed": false, "hasAddr": true, "lat": 33.570568, "lng": 130.350937}, {"id": 21, "area": "早良区", "name": "焼肉一番館", "addr": "福岡県福岡市早良区有田5-1-21", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "", "closed": false, "hasAddr": true, "lat": 33.55883, "lng": 130.335739}, {"id": 22, "area": "早良区", "name": "博多らーめん 神（じん）", "addr": "福岡県福岡市早良区有田5-1-17", "genre": "ラーメン", "cats": ["ラーメン"], "note": "昼11:30頃〜・月曜定休（自家製麺・豚骨・焼きめし）", "closed": false, "hasAddr": true, "lat": 33.558823, "lng": 130.335999}, {"id": 23, "area": "早良区", "name": "ステーキハウス igarasi（イガラシ）", "addr": "福岡県福岡市早良区有田7-18-18 有田7丁目坂口店舗 別棟", "genre": "ステーキ", "cats": ["ハンバーグ・ステーキ"], "note": "重複メモあり（有田 / 港町と誤記の可能性）", "closed": false, "hasAddr": true, "lat": 33.561916, "lng": 130.330856}, {"id": 24, "area": "早良区", "name": "レストラン ビィレッヂ", "addr": "福岡県福岡市早良区小田部1-13-16", "genre": "洋食", "cats": ["洋食・イタリアン等"], "note": "メモ: レストラン ビレッジ", "closed": false, "hasAddr": true, "lat": 33.569244, "lng": 130.336304}, {"id": 25, "area": "早良区", "name": "中華 福", "addr": "福岡県福岡市早良区小田部4-4-14", "genre": "中華", "cats": ["中華"], "note": "メモ: 小田部", "closed": false, "hasAddr": true, "lat": 33.566032, "lng": 130.329895}, {"id": 26, "area": "早良区", "name": "横浜家系ラーメン 町田商店 福岡小田部店", "addr": "福岡県福岡市早良区小田部4-5-49", "genre": "ラーメン", "cats": ["ラーメン"], "note": "メモ: 小田部", "closed": false, "hasAddr": true, "lat": 33.568104, "lng": 130.327911}, {"id": 27, "area": "早良区", "name": "和牛吟味処 森田屋", "addr": "福岡県福岡市早良区次郎丸1-11-25", "genre": "焼肉・肉", "cats": ["焼肉・肉"], "note": "メモ: 小田部（お肉の工場卸直売 もり田屋内）", "closed": false, "hasAddr": true, "lat": 33.552078, "lng": 130.332016}, {"id": 28, "area": "早良区", "name": "ラーメンつみき", "addr": "福岡県福岡市早良区次郎丸3-24-1", "genre": "ラーメン", "cats": ["ラーメン"], "note": "", "closed": false, "hasAddr": true, "lat": 33.549103, "lng": 130.327225}, {"id": 29, "area": "早良区", "name": "中華工房 点心点 次郎丸店", "addr": "福岡県福岡市早良区次郎丸3-24-8", "genre": "中華", "cats": ["中華"], "note": "", "closed": false, "hasAddr": true, "lat": 33.548523, "lng": 130.326935}, {"id": 30, "area": "早良区", "name": "のんきや", "addr": "福岡県福岡市早良区次郎丸3-28-2", "genre": "ラーメン・食堂", "cats": ["ラーメン"], "note": "メモ: 次郎丸", "closed": false, "hasAddr": true, "lat": 33.547962, "lng": 130.32666}, {"id": 31, "area": "早良区", "name": "お好み焼き TABO 次郎丸店", "addr": "福岡県福岡市早良区次郎丸5-1-16", "genre": "お好み焼き", "cats": ["お好み焼き・鉄板"], "note": "メモ: 次郎丸", "closed": false, "hasAddr": true, "lat": 33.551815, "lng": 130.331161}, {"id": 32, "area": "早良区", "name": "そば処 喜福", "addr": "福岡県福岡市早良区賀茂3-12-12", "genre": "そば・カツ丼", "cats": ["うどん・そば"], "note": "メモ: ふくちゃん前", "closed": false, "hasAddr": true, "lat": 33.547745, "lng": 130.339203}, {"id": 33, "area": "早良区", "name": "ふくちゃんラーメン 田隈本店", "addr": "福岡県福岡市早良区田隈2-24-2", "genre": "ラーメン", "cats": ["ラーメン"], "note": "11:00〜21:00（月曜は〜15:00）・火曜定休", "closed": false, "hasAddr": true, "lat": 33.547215, "lng": 130.336853}, {"id": 34, "area": "早良区", "name": "中華そば 桐麺 福岡賀茂店", "addr": "福岡県福岡市早良区賀茂4-38-8", "genre": "ラーメン", "cats": ["ラーメン", "中華", "うどん・そば"], "note": "メモ: 賀茂", "closed": false, "hasAddr": true, "lat": 33.550774, "lng": 130.337189}, {"id": 35, "area": "早良区", "name": "百千万", "addr": "福岡県福岡市早良区飯倉5-21-24", "genre": "皿うどん・食堂", "cats": ["ちゃんぽん・皿うどん", "うどん・そば"], "note": "メモ: 百千萬 皿うどん", "closed": false, "hasAddr": true, "lat": 33.560249, "lng": 130.352966}, {"id": 36, "area": "早良区", "name": "泰洲園", "addr": "福岡県福岡市早良区干隈6-8-1 TSビル", "genre": "中華・皿うどん", "cats": ["ちゃんぽん・皿うどん", "中華", "うどん・そば"], "note": "メモ: 飯倉（所在地は干隈）", "closed": false, "hasAddr": true, "lat": 33.550297, "lng": 130.348373}, {"id": 37, "area": "早良区", "name": "新博多醤油ラーメン バルティーエ", "addr": "福岡県福岡市早良区野芥1-7-41", "genre": "ラーメン", "cats": ["ラーメン", "洋食・イタリアン等"], "note": "メモ: 野芥", "closed": false, "hasAddr": true, "lat": 33.546494, "lng": 130.346802}, {"id": 38, "area": "早良区", "name": "肉かつ きよむら", "addr": "福岡県福岡市早良区野芥2-26-27", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: 野芥", "closed": false, "hasAddr": true, "lat": 33.548264, "lng": 130.343811}, {"id": 39, "area": "早良区", "name": "生パスタの店 ソルエチェーロ", "addr": "福岡県福岡市早良区野芥3-24-3", "genre": "イタリアン・パスタ", "cats": ["洋食・イタリアン等"], "note": "メモ: 野芥", "closed": false, "hasAddr": true, "lat": 33.541943, "lng": 130.345245}, {"id": 40, "area": "早良区", "name": "はじまる豚鍋（ハジマル）", "addr": "福岡県福岡市早良区野芥4-45-48-1", "genre": "豚鍋・とんかつ", "cats": ["とんかつ"], "note": "メモ: 野芥", "closed": false, "hasAddr": true, "lat": 33.539021, "lng": 130.344498}, {"id": 41, "area": "早良区", "name": "鳥料理 香楽", "addr": "福岡県福岡市早良区野芥6-60-14", "genre": "鶏料理・水炊き", "cats": ["鶏料理・水炊き"], "note": "重複メモあり（ディナー・水炊き）", "closed": false, "hasAddr": true, "lat": 33.533695, "lng": 130.351913}, {"id": 42, "area": "早良区", "name": "ムッシュさかい 田村本店", "addr": "福岡県福岡市早良区田村7-2-3", "genre": "洋食・ハンバーグ", "cats": ["ハンバーグ・ステーキ", "洋食・イタリアン等"], "note": "重複メモあり（むっしゅさかい / ハンバーグ ムッシュさかい）", "closed": false, "hasAddr": true, "lat": 33.538338, "lng": 130.32518}, {"id": 43, "area": "早良区", "name": "あじ扇", "addr": "福岡県福岡市早良区田村4-29-1", "genre": "ラーメン", "cats": ["ラーメン"], "note": "", "closed": false, "hasAddr": true, "lat": 33.543205, "lng": 130.335709}, {"id": 44, "area": "早良区", "name": "焼肉大ちゃん 田村店", "addr": "福岡県福岡市早良区田村7-24-4", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "", "closed": false, "hasAddr": true, "lat": 33.536827, "lng": 130.324753}, {"id": 45, "area": "早良区", "name": "早良伝統鶏料理 鵜来巣（うるぐす）", "addr": "福岡県福岡市早良区西入部4-30-1", "genre": "鶏料理", "cats": ["鶏料理・水炊き"], "note": "メモ: うるぐす", "closed": false, "hasAddr": true, "lat": 33.511925, "lng": 130.330109}, {"id": 46, "area": "早良区", "name": "地鶏炭火焼 鳥花", "addr": "福岡県福岡市早良区内野2-5-8", "genre": "鶏料理", "cats": ["鶏料理・水炊き"], "note": "メモ: 早良区 夜のみ", "closed": false, "hasAddr": true, "lat": 33.499977, "lng": 130.338303}, {"id": 47, "area": "早良区", "name": "バイキングレストラン 農（みのり）", "addr": "福岡県福岡市早良区椎原1203", "genre": "バイキング", "cats": ["カフェ・ビュッフェ"], "note": "メモ: 早良区 バイキング みのり", "closed": false, "hasAddr": true, "lat": 33.471786, "lng": 130.354385}, {"id": 48, "area": "西区", "name": "博多水炊き TAKEUCHI（タケウチ）", "addr": "福岡県福岡市西区愛宕南2-9-5", "genre": "水炊き", "cats": ["鶏料理・水炊き"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.581367, "lng": 130.331696}, {"id": 49, "area": "西区", "name": "姪浜中華 味飛", "addr": "福岡県福岡市西区姪の浜2-3-11 1F", "genre": "中華", "cats": ["中華"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.586391, "lng": 130.330536}, {"id": 50, "area": "西区", "name": "ハマのフレンチ", "addr": "福岡県福岡市西区姪の浜3-4-30", "genre": "フレンチ", "cats": ["洋食・イタリアン等"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.588131, "lng": 130.324402}, {"id": 51, "area": "西区", "name": "RICONT（リコント）", "addr": "福岡県福岡市西区姪の浜3-11-21", "genre": "スペイン料理", "cats": ["洋食・イタリアン等"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.588173, "lng": 130.325333}, {"id": 52, "area": "西区", "name": "中華そば きりや", "addr": "福岡県福岡市西区姪の浜5-1-27", "genre": "ラーメン", "cats": ["ラーメン", "中華", "うどん・そば"], "note": "", "closed": false, "hasAddr": true, "lat": 33.58741, "lng": 130.32309}, {"id": 53, "area": "西区", "name": "チャイナキッチン麻婆", "addr": "福岡県福岡市西区姪の浜6-12-30", "genre": "中華・担々麺", "cats": ["中華"], "note": "重複メモあり（チャイナキッチン麻婆×2 / 担々麺 チャイナキッチン麻）", "closed": false, "hasAddr": true, "lat": 33.588463, "lng": 130.323288}, {"id": 54, "area": "西区", "name": "手打ちそば 一の梅", "addr": "福岡県福岡市西区姪浜駅南1-6-9 ビバリーロデオ1F", "genre": "そば", "cats": ["うどん・そば"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.582439, "lng": 130.324448}, {"id": 55, "area": "西区", "name": "台湾料理 宝島", "addr": "福岡県福岡市西区姪浜駅南1-7-20", "genre": "中華・ちゃんぽん", "cats": ["ちゃんぽん・皿うどん", "中華"], "note": "メモ: 姪浜 海鮮ちゃんぽん", "closed": false, "hasAddr": true, "lat": 33.582069, "lng": 130.323715}, {"id": 56, "area": "西区", "name": "レストランゆずのき（柚子の木）", "addr": "福岡県福岡市西区姪浜駅南1-10-11", "genre": "ビュッフェ", "cats": ["カフェ・ビュッフェ"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.581566, "lng": 130.326431}, {"id": 57, "area": "西区", "name": "ノムカカフェ（ノムカ+cafe）", "addr": "福岡県福岡市西区姪浜駅南2-1-37 メディカルビル103", "genre": "カフェ・ステーキ", "cats": ["ハンバーグ・ステーキ", "カフェ・ビュッフェ"], "note": "メモ: 姪浜 ステーキランチ", "closed": false, "hasAddr": true, "lat": 33.581547, "lng": 130.3237}, {"id": 58, "area": "西区", "name": "en KITCHEN（エン キッチン）", "addr": "福岡県福岡市西区小戸4-17-29", "genre": "ダイニング・洋食", "cats": ["洋食・イタリアン等"], "note": "メモ: 姪浜", "closed": false, "hasAddr": true, "lat": 33.585636, "lng": 130.316345}, {"id": 59, "area": "西区", "name": "お好み焼き 銀志朗 本店", "addr": "福岡県福岡市西区石丸4-1-26", "genre": "お好み焼き", "cats": ["お好み焼き・鉄板"], "note": "メモ: 銀四郎（笹丘・マリナタウンにも支店）", "closed": false, "hasAddr": true, "lat": 33.569424, "lng": 130.317047}, {"id": 60, "area": "西区", "name": "こまどりうどん 福重本店", "addr": "福岡県福岡市西区石丸4-1-28", "genre": "うどん", "cats": ["うどん・そば"], "note": "※田村店・野多目店あり", "closed": false, "hasAddr": true, "lat": 33.569244, "lng": 130.317093}, {"id": 61, "area": "西区", "name": "炭火焼肉と本格辛麺 とんぱち", "addr": "福岡県福岡市西区石丸2-13-38", "genre": "焼肉・辛麺", "cats": ["ラーメン", "焼肉・肉"], "note": "メモ: 福重", "closed": false, "hasAddr": true, "lat": 33.571899, "lng": 130.31842}, {"id": 62, "area": "西区", "name": "元祖ラーメン 西谷家 石丸本店", "addr": "福岡県福岡市西区石丸3-4-34", "genre": "ラーメン", "cats": ["ラーメン"], "note": "", "closed": false, "hasAddr": true, "lat": 33.575134, "lng": 130.315369}, {"id": 63, "area": "西区", "name": "横綱ラーメン", "addr": "福岡県福岡市西区福重2-2-42", "genre": "ラーメン", "cats": ["ラーメン"], "note": "", "closed": false, "hasAddr": true, "lat": 33.568123, "lng": 130.32016}, {"id": 64, "area": "西区", "name": "スタミナ鉄板 博多アイアンマン 福重店", "addr": "福岡県福岡市西区福重2-4-8", "genre": "鉄板焼", "cats": ["お好み焼き・鉄板"], "note": "メモ: 福重", "closed": false, "hasAddr": true, "lat": 33.568062, "lng": 130.318863}, {"id": 65, "area": "西区", "name": "長崎亭 福重本店", "addr": "福岡県福岡市西区福重3-33-6", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "※他に薬院・那珂川・新宮・加布里店あり", "closed": false, "hasAddr": true, "lat": 33.568371, "lng": 130.319443}, {"id": 66, "area": "西区", "name": "中華菜館 五福", "addr": "福岡県福岡市西区福重3-37-5", "genre": "中華", "cats": ["中華"], "note": "", "closed": false, "hasAddr": true, "lat": 33.56958, "lng": 130.317459}, {"id": 67, "area": "西区", "name": "焼肉ダイニング ワンカルビ 福重店", "addr": "福岡県福岡市西区福重4-3-3", "genre": "焼肉", "cats": ["焼肉・肉", "洋食・イタリアン等"], "note": "メモ: BBQセット", "closed": false, "hasAddr": true, "lat": 33.568165, "lng": 130.324219}, {"id": 68, "area": "西区", "name": "かみむら牧場 福重拾六町店", "addr": "福岡県福岡市西区拾六町1-3-15", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "メモ: 福重 平日ランチ", "closed": false, "hasAddr": true, "lat": 33.56781, "lng": 130.314041}, {"id": 69, "area": "西区", "name": "焼肉食堂 おおいり 拾六町店", "addr": "福岡県福岡市西区拾六町1-18-1", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "", "closed": false, "hasAddr": true, "lat": 33.565823, "lng": 130.313751}, {"id": 70, "area": "西区", "name": "ちゃんぽんの店 天天", "addr": "福岡県福岡市西区拾六町5-1-28", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "", "closed": false, "hasAddr": true, "lat": 33.569435, "lng": 130.309174}, {"id": 71, "area": "西区", "name": "うなぎ和喜多（わきた）", "addr": "福岡県福岡市西区上山門1-8-2", "genre": "うなぎ", "cats": ["海鮮・魚"], "note": "メモ: 下山門", "closed": false, "hasAddr": true, "lat": 33.574524, "lng": 130.307678}, {"id": 72, "area": "西区", "name": "大地のうどん 本店", "addr": "福岡県福岡市西区上山門2-1-18", "genre": "うどん", "cats": ["うどん・そば"], "note": "※博多駅ちかてん等もあり", "closed": false, "hasAddr": true, "lat": 33.57497, "lng": 130.303955}, {"id": 73, "area": "西区", "name": "中華料理 壱岐食堂", "addr": "福岡県福岡市西区壱岐団地135-101", "genre": "中華・食堂", "cats": ["中華"], "note": "重複メモあり（壱岐食堂 / 壱岐食堂 橋本）", "closed": false, "hasAddr": true, "lat": 33.558598, "lng": 130.315063}, {"id": 74, "area": "西区", "name": "いかの里", "addr": "福岡県福岡市西区野方1-19-34", "genre": "海鮮・イカ", "cats": ["海鮮・魚"], "note": "メモ: 野方", "closed": false, "hasAddr": true, "lat": 33.558899, "lng": 130.310577}, {"id": 75, "area": "西区", "name": "ロッキーステーキ", "addr": "福岡県福岡市西区野方1-20-13", "genre": "ステーキ・ハンバーグ", "cats": ["ハンバーグ・ステーキ"], "note": "メモ: 野方", "closed": false, "hasAddr": true, "lat": 33.559036, "lng": 130.309998}, {"id": 76, "area": "西区", "name": "中華 たかさん食堂", "addr": "福岡県福岡市西区野方6-22-1", "genre": "中華・食堂", "cats": ["中華"], "note": "メモ: 野方", "closed": false, "hasAddr": true, "lat": 33.559811, "lng": 130.302338}, {"id": 77, "area": "西区", "name": "Original_Standard（オリジナル スタンダード）", "addr": "福岡県福岡市西区金武783", "genre": "ステーキ・ハンバーグ", "cats": ["ハンバーグ・ステーキ"], "note": "", "closed": false, "hasAddr": true, "lat": 33.525772, "lng": 130.316956}, {"id": 78, "area": "西区", "name": "季のもの鉄板 室（むろ）", "addr": "福岡県福岡市西区田914-1", "genre": "鉄板焼", "cats": ["お好み焼き・鉄板"], "note": "メモ: ランチは土日", "closed": false, "hasAddr": true, "lat": 33.53899, "lng": 130.322998}, {"id": 79, "area": "西区", "name": "とんかつ きのや 福岡店", "addr": "福岡県福岡市西区今宿東3-39-18", "genre": "とんかつ", "cats": ["とんかつ"], "note": "", "closed": false, "hasAddr": true, "lat": 33.573368, "lng": 130.284271}, {"id": 80, "area": "西区", "name": "八仙閣 今宿店", "addr": "福岡県福岡市西区今宿西1-23-5", "genre": "中華", "cats": ["中華"], "note": "メモ: 今宿", "closed": false, "hasAddr": true, "lat": 33.573181, "lng": 130.272446}, {"id": 81, "area": "西区", "name": "イタリアンダイニング ZUCCA（ズッカ）", "addr": "福岡県福岡市西区今宿駅前1-3-28 今宿ホワイトマンション1F", "genre": "イタリアン", "cats": ["洋食・イタリアン等"], "note": "", "closed": false, "hasAddr": true, "lat": 33.579674, "lng": 130.274399}, {"id": 82, "area": "西区", "name": "博多長浜ラーメン 風靡 今宿店", "addr": "福岡県福岡市西区今宿駅前1-9-2", "genre": "ラーメン", "cats": ["ラーメン"], "note": "2026年7月オープン（火曜定休・駐車場あり）", "closed": false, "hasAddr": true, "lat": 33.580811, "lng": 130.273804}, {"id": 83, "area": "西区", "name": "梅翠（めいすい）", "addr": "福岡県福岡市西区今宿東1-2-1", "genre": "中華", "cats": ["中華"], "note": "※【閉店情報】2026年1月末閉店", "closed": true, "hasAddr": true, "lat": 33.575161, "lng": 130.276413}, {"id": 84, "area": "西区", "name": "いろり焼 筑前堀", "addr": "福岡県福岡市西区今宿上ノ原125", "genre": "囲炉裏・焼き物", "cats": ["お好み焼き・鉄板"], "note": "", "closed": false, "hasAddr": true, "lat": 33.562977, "lng": 130.286835}, {"id": 85, "area": "西区", "name": "ディ マーレ（Di Mare）", "addr": "福岡県福岡市西区今宿上ノ原254-40", "genre": "イタリアン", "cats": ["洋食・イタリアン等"], "note": "メモ: 今宿", "closed": false, "hasAddr": true, "lat": 33.561619, "lng": 130.273041}, {"id": 86, "area": "西区", "name": "博多和牛専門店 堀ちゃん牧場", "addr": "福岡県福岡市西区今宿上ノ原932-72", "genre": "焼肉・肉", "cats": ["焼肉・肉"], "note": "メモ: 今宿", "closed": false, "hasAddr": true, "lat": 33.553646, "lng": 130.271271}, {"id": 87, "area": "西区", "name": "ぎゅう丸 伊都店", "addr": "福岡県福岡市西区学園通1-2461", "genre": "ハンバーグ", "cats": ["ハンバーグ・ステーキ"], "note": "メモ: 今宿", "closed": false, "hasAddr": true, "lat": 33.582779, "lng": 130.323059}, {"id": 88, "area": "西区", "name": "元祖豚丼屋TONTON 九大学研都市店", "addr": "福岡県福岡市西区北原2-25-4 21街区6テナント", "genre": "豚丼", "cats": ["焼肉・肉"], "note": "", "closed": false, "hasAddr": true, "lat": 33.581238, "lng": 130.25296}, {"id": 89, "area": "西区", "name": "中華料理 香香（しゃんしゃん）", "addr": "福岡県福岡市西区田尻578-1", "genre": "中華", "cats": ["中華"], "note": "重複メモあり（九大学園都市 / 香香）", "closed": false, "hasAddr": true, "lat": 33.587715, "lng": 130.245132}, {"id": 90, "area": "西区", "name": "モントローズダイナー 糸島", "addr": "福岡県福岡市西区田尻東2-2498-9", "genre": "ハンバーグ・ダイナー", "cats": ["ハンバーグ・ステーキ"], "note": "メモは糸島だが所在地は福岡市西区", "closed": false, "hasAddr": true, "lat": 33.585178, "lng": 130.252792}, {"id": 91, "area": "西区", "name": "レストラン 加里部", "addr": "福岡県福岡市西区周船寺2-13-47", "genre": "洋食", "cats": ["洋食・イタリアン等"], "note": "メモは糸島だが所在地は福岡市西区", "closed": false, "hasAddr": true, "lat": 33.573753, "lng": 130.246674}, {"id": 92, "area": "西区", "name": "漁師小屋", "addr": "福岡県福岡市西区周船寺3-26-12", "genre": "海鮮", "cats": ["海鮮・魚"], "note": "", "closed": false, "hasAddr": true, "lat": 33.577377, "lng": 130.252899}, {"id": 93, "area": "西区", "name": "おさかな天国", "addr": "福岡県福岡市西区大字飯氏824-1", "genre": "海鮮", "cats": ["海鮮・魚"], "note": "", "closed": false, "hasAddr": true, "lat": 33.566193, "lng": 130.243988}, {"id": 94, "area": "西区", "name": "安全食堂", "addr": "福岡県福岡市西区横浜3-35-1", "genre": "ちゃんぽん・焼きそば", "cats": ["ちゃんぽん・皿うどん", "うどん・そば", "お好み焼き・鉄板"], "note": "", "closed": false, "hasAddr": true, "lat": 33.581715, "lng": 130.26062}, {"id": 95, "area": "西区", "name": "魚庄 大原店", "addr": "福岡県福岡市西区今津4430-1", "genre": "海鮮", "cats": ["海鮮・魚"], "note": "メモは糸島だが所在地は福岡市西区", "closed": false, "hasAddr": true, "lat": 33.60981, "lng": 130.252151}, {"id": 96, "area": "西区", "name": "ごはんや 今津商店", "addr": "福岡県福岡市西区今津4801-111", "genre": "ハンバーグ・定食", "cats": ["ハンバーグ・ステーキ"], "note": "重複メモあり", "closed": false, "hasAddr": true, "lat": 33.609364, "lng": 130.246384}, {"id": 97, "area": "西区", "name": "まる弥の魚卓", "addr": "福岡県福岡市西区西浦1265-38", "genre": "海鮮", "cats": ["海鮮・魚"], "note": "メモは糸島だが所在地は福岡市西区", "closed": false, "hasAddr": true, "lat": 33.648998, "lng": 130.20842}, {"id": 98, "area": "西区", "name": "海鮮屋台 まりも家", "addr": "福岡県福岡市西区吉武793", "genre": "海鮮丼・うどん", "cats": ["海鮮・魚", "うどん・そば"], "note": "メモ: 日向峠 まりも家", "closed": false, "hasAddr": true, "lat": 33.532169, "lng": 130.305984}, {"id": 99, "area": "中央区", "name": "生粉蕎麦 玄 長浜本店", "addr": "福岡県福岡市中央区長浜1-2-24 北天神SBホテル1F", "genre": "そば", "cats": ["うどん・そば"], "note": "", "closed": false, "hasAddr": true, "lat": 33.595608, "lng": 130.393936}, {"id": 100, "area": "中央区", "name": "三陽食堂 長浜本店", "addr": "福岡県福岡市中央区長浜2-3-6 三陽長浜ビル1F", "genre": "アジフライ・食堂", "cats": ["海鮮・魚"], "note": "※博多駅地下街店もあり", "closed": false, "hasAddr": true, "lat": 33.592442, "lng": 130.388779}, {"id": 101, "area": "中央区", "name": "博多らーめん・ちゃんぽん ひるとよる 本店", "addr": "福岡県福岡市中央区大名2-6-20 1F", "genre": "ちゃんぽん・ラーメン", "cats": ["ラーメン", "ちゃんぽん・皿うどん"], "note": "11:00〜翌3:00・日曜定休（長浜店閉店のため大名本店へ差替）", "closed": true, "hasAddr": true, "lat": 33.588661, "lng": 130.394104}, {"id": 102, "area": "中央区", "name": "う・ま・か・も・ん たけはた", "addr": "福岡県福岡市中央区長浜2-4-109 新長浜ビル109号", "genre": "海鮮丼", "cats": ["海鮮・魚"], "note": "メモ: 長浜", "closed": false, "hasAddr": true, "lat": 33.592499, "lng": 130.387726}, {"id": 103, "area": "中央区", "name": "博多豊一 長浜食堂", "addr": "福岡県福岡市中央区長浜2-5-25", "genre": "寿司バイキング・海鮮", "cats": ["海鮮・魚", "カフェ・ビュッフェ"], "note": "メモ: 長浜 豊一", "closed": false, "hasAddr": true, "lat": 33.592537, "lng": 130.386658}, {"id": 104, "area": "中央区", "name": "ウェイハイキッチン（WEIHAI KITCHEN）", "addr": "福岡県福岡市中央区港2-5-18 カトレア大濠1F", "genre": "中華", "cats": ["中華"], "note": "メモ: 港町", "closed": false, "hasAddr": true, "lat": 33.592789, "lng": 130.380707}, {"id": 105, "area": "中央区", "name": "珍萬21（ちんまんにじゅういち）", "addr": "福岡県福岡市中央区港2-10-10", "genre": "中華", "cats": ["中華"], "note": "11:30〜・水曜定休（ニラレバ炒め・老舗町中華）", "closed": false, "hasAddr": true, "lat": 33.594238, "lng": 130.378754}, {"id": 106, "area": "中央区", "name": "本格四川料理 福天", "addr": "福岡県福岡市中央区荒戸2-3-42 ルピエ荒戸1F", "genre": "中華", "cats": ["中華"], "note": "メモ: 荒戸", "closed": false, "hasAddr": true, "lat": 33.592518, "lng": 130.377411}, {"id": 107, "area": "中央区", "name": "村崎炊鶏研究所", "addr": "福岡県福岡市中央区荒戸1-7-19", "genre": "鶏料理", "cats": ["鶏料理・水炊き"], "note": "メモ: 港", "closed": false, "hasAddr": true, "lat": 33.5924, "lng": 130.378281}, {"id": 108, "area": "中央区", "name": "ナイス！はっちゃん", "addr": "福岡県福岡市中央区舞鶴2-7-1 ライオンズマンション舞鶴第3", "genre": "鶏料理", "cats": ["鶏料理・水炊き"], "note": "メモ: 長浜・舞鶴", "closed": false, "hasAddr": true, "lat": 33.591869, "lng": 130.392334}, {"id": 109, "area": "中央区", "name": "黒田屋の博多チャンポン", "addr": "福岡県福岡市中央区赤坂1-3-14 ブランシェ赤坂1F", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "重複メモあり（赤坂）", "closed": false, "hasAddr": true, "lat": 33.585876, "lng": 130.389954}, {"id": 110, "area": "中央区", "name": "焼肉プリンス＆喫茶", "addr": "福岡県福岡市中央区天神1-13-20", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "メモ: 天神", "closed": false, "hasAddr": true, "lat": 33.592472, "lng": 130.400131}, {"id": 111, "area": "中央区", "name": "割烹よし田 天神本店", "addr": "福岡県福岡市中央区天神1-14-14", "genre": "割烹・鯛茶漬け", "cats": ["和食・カレー・他"], "note": "※博多店屋町店あり", "closed": false, "hasAddr": true, "lat": 33.592636, "lng": 130.400635}, {"id": 112, "area": "中央区", "name": "とんかつ わか葉 天神本店", "addr": "福岡県福岡市中央区天神1-15-36 天神Aビル1・2F", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: であい橋 / PayPayドーム（E・ZO店）", "closed": false, "hasAddr": true, "lat": 33.592628, "lng": 130.402222}, {"id": 113, "area": "中央区", "name": "ビアレストラン Pubキリン", "addr": "福岡県福岡市中央区天神2-12-1 天神ビルB1F", "genre": "ビアレストラン", "cats": ["和食・カレー・他"], "note": "メモ: 天神ビル1F スペアリブ", "closed": false, "hasAddr": true, "lat": 33.591782, "lng": 130.398407}, {"id": 114, "area": "中央区", "name": "黒豚とんかつ くろまつ 大名店", "addr": "福岡県福岡市中央区大名2-1-38 The Winds Daimyo2 1F", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: 大名", "closed": false, "hasAddr": true, "lat": 33.588669, "lng": 130.394455}, {"id": 115, "area": "中央区", "name": "US Burger（US ハンバーガー）", "addr": "福岡県福岡市中央区大名2-3-2 T's SQUARE 5F", "genre": "ハンバーガー", "cats": ["ハンバーグ・ステーキ"], "note": "メモ: 大名", "closed": false, "hasAddr": true, "lat": 33.588028, "lng": 130.391525}, {"id": 116, "area": "中央区", "name": "炭火焼きハンバーグ ビーフマン 天神西通り店", "addr": "福岡県福岡市中央区大名2-6-5 天神西通り館1F", "genre": "ハンバーグ", "cats": ["ハンバーグ・ステーキ"], "note": "メモ: 天神大名", "closed": false, "hasAddr": true, "lat": 33.589046, "lng": 130.39566}, {"id": 117, "area": "中央区", "name": "106 サウスインディアン 福岡天神店", "addr": "福岡県福岡市中央区今泉1-17-14 IMAIZUMI二十四節季ビル1F", "genre": "インドカレー", "cats": ["和食・カレー・他"], "note": "", "closed": false, "hasAddr": true, "lat": 33.586235, "lng": 130.398621}, {"id": 118, "area": "中央区", "name": "ちゃんぽん亭コシキ 今泉店", "addr": "福岡県福岡市中央区今泉2-4-4 ヴィラージュ天神103", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "※メモに「大橋」の記載もあり", "closed": false, "hasAddr": true, "lat": 33.583599, "lng": 130.397018}, {"id": 119, "area": "中央区", "name": "無限ハンバーグ（鉄板本舗）", "addr": "福岡県福岡市中央区警固2-16-8 ロクラス警固2A", "genre": "ハンバーグ", "cats": ["ハンバーグ・ステーキ", "お好み焼き・鉄板"], "note": "メモ: 警固", "closed": false, "hasAddr": true, "lat": 33.583603, "lng": 130.389877}, {"id": 120, "area": "中央区", "name": "中華工房 山庄", "addr": "福岡県福岡市中央区渡辺通5-15-22", "genre": "中華・皿うどん", "cats": ["ちゃんぽん・皿うどん", "中華", "うどん・そば"], "note": "メモ: 天神 渡辺通", "closed": false, "hasAddr": true, "lat": 33.587662, "lng": 130.403824}, {"id": 121, "area": "中央区", "name": "博多炊き餃子 池三郎", "addr": "福岡県福岡市中央区春吉1-6-7 花クラヤビル2F", "genre": "炊き餃子・居酒屋", "cats": ["中華"], "note": "メモ: 天神", "closed": false, "hasAddr": true, "lat": 33.582695, "lng": 130.407959}, {"id": 122, "area": "中央区", "name": "炭火焼肉 しちりんや", "addr": "福岡県福岡市中央区春吉1-14-17", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "メモ: 春吉", "closed": false, "hasAddr": true, "lat": 33.585529, "lng": 130.407776}, {"id": 123, "area": "中央区", "name": "ホテル イル・パラッツォ（ランチ）", "addr": "福岡県福岡市中央区春吉3-13-1", "genre": "ホテルビュッフェ", "cats": ["カフェ・ビュッフェ"], "note": "メモ: 春吉", "closed": false, "hasAddr": true, "lat": 33.589756, "lng": 130.407578}, {"id": 124, "area": "中央区", "name": "元祖ぴかいち 薬院店", "addr": "福岡県福岡市中央区薬院3-16-26", "genre": "ちゃんぽん・皿うどん", "cats": ["ちゃんぽん・皿うどん", "うどん・そば"], "note": "重複メモあり（薬院 / 皿うどん）", "closed": false, "hasAddr": true, "lat": 33.580963, "lng": 130.398026}, {"id": 125, "area": "中央区", "name": "小料理とステーキ 清喜", "addr": "福岡県福岡市中央区平尾1-10-20 BRAMASOLE hirao 1A", "genre": "ステーキ", "cats": ["ハンバーグ・ステーキ"], "note": "メモ: 六本松 ダシステーキ", "closed": false, "hasAddr": true, "lat": 33.576393, "lng": 130.401855}, {"id": 126, "area": "中央区", "name": "博多炊き餃子 池田商店", "addr": "福岡県福岡市中央区平尾（白金エリア）", "genre": "炊き餃子・居酒屋", "cats": ["中華"], "note": "メモ: 白金", "closed": false, "hasAddr": true, "lat": 33.578613, "lng": 130.401413}, {"id": 127, "area": "中央区", "name": "中国飯店", "addr": "福岡県福岡市中央区平和5-9-23", "genre": "中華", "cats": ["中華"], "note": "メモ: 小笹 中国飯店 清潔", "closed": false, "hasAddr": true, "lat": 33.566658, "lng": 130.393814}, {"id": 128, "area": "中央区", "name": "とんかつのポーク凡平 六本松店", "addr": "福岡県福岡市中央区六本松4-9-10 六本松センタービル104", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: 六本松", "closed": false, "hasAddr": true, "lat": 33.576359, "lng": 130.376419}, {"id": 129, "area": "中央区", "name": "ラーメン基峰", "addr": "福岡県福岡市中央区笹丘1-12-23 パチンコエムザス内", "genre": "ラーメン", "cats": ["ラーメン"], "note": "メモ: 笹丘", "closed": false, "hasAddr": true, "lat": 33.565891, "lng": 130.378006}, {"id": 130, "area": "中央区", "name": "グリル千", "addr": "福岡県福岡市中央区笹丘1-35-10", "genre": "洋食・ステーキ", "cats": ["ハンバーグ・ステーキ", "洋食・イタリアン等"], "note": "メモ: 六本松 シャリアピンステーキ", "closed": false, "hasAddr": true, "lat": 33.567337, "lng": 130.377014}, {"id": 131, "area": "中央区", "name": "霧島オリーブ赤豚 吉原商店 本店", "addr": "福岡県福岡市中央区地行1-14-4", "genre": "とんかつ", "cats": ["とんかつ"], "note": "", "closed": false, "hasAddr": true, "lat": 33.589737, "lng": 130.36821}, {"id": 132, "area": "中央区", "name": "とんかつ わか葉 E・ZO FUKUOKA店", "addr": "福岡県福岡市中央区地行浜2-2-6 BOSS E・ZO FUKUOKA 3F", "genre": "とんかつ", "cats": ["とんかつ"], "note": "メモ: PayPayドーム", "closed": false, "hasAddr": true, "lat": 33.594341, "lng": 130.362411}, {"id": 133, "area": "博多区", "name": "皿うどん まりも（本店）", "addr": "福岡県福岡市博多区上呉服町11-212", "genre": "皿うどん・鴨料理", "cats": ["ちゃんぽん・皿うどん", "うどん・そば"], "note": "メモ: 博多呉服町 ランチ", "closed": false, "hasAddr": true, "lat": 33.59848, "lng": 130.411102}, {"id": 134, "area": "博多区", "name": "アジフライセンター おむこさん", "addr": "福岡県福岡市博多区博多駅前2-20-1 大博多ビル2F", "genre": "アジフライ", "cats": ["海鮮・魚"], "note": "メモ: 博多駅", "closed": false, "hasAddr": true, "lat": 33.592552, "lng": 130.416046}, {"id": 135, "area": "博多区", "name": "そば処 さいさきや 博多店", "addr": "福岡県福岡市博多区博多駅前3-9-5", "genre": "そば", "cats": ["うどん・そば"], "note": "メモ: 博多駅チサンホテル近く", "closed": false, "hasAddr": true, "lat": 33.587788, "lng": 130.416534}, {"id": 136, "area": "博多区", "name": "博多炊き餃子 池ぽん", "addr": "福岡県福岡市博多区博多駅東2-2-2 博多東ハニービルB1F", "genre": "牛丼・炊き餃子", "cats": ["中華"], "note": "メモ: 博多駅", "closed": false, "hasAddr": true, "lat": 33.589874, "lng": 130.423386}, {"id": 137, "area": "博多区", "name": "欧風ライスカレー Ken's 住吉本店", "addr": "福岡県福岡市博多区住吉5-1-6", "genre": "カレー", "cats": ["和食・カレー・他"], "note": "メモ: 竹下（博多駅南店もあり）", "closed": false, "hasAddr": true, "lat": 33.583862, "lng": 130.416412}, {"id": 138, "area": "城南区", "name": "中華麺キッチン まくり 本店", "addr": "福岡県福岡市城南区飯倉1-4-38 メガネビル1F", "genre": "ラーメン・ワンタン麺", "cats": ["ラーメン", "中華"], "note": "重複メモあり（飯倉 / 黄金の福ワンタン / 三瀬）", "closed": false, "hasAddr": true, "lat": 33.568012, "lng": 130.355911}, {"id": 139, "area": "城南区", "name": "博多ラーメン はむ太", "addr": "福岡県福岡市城南区荒江1-23-27", "genre": "ラーメン", "cats": ["ラーメン"], "note": "", "closed": false, "hasAddr": true, "lat": 33.569836, "lng": 130.356583}, {"id": 140, "area": "城南区", "name": "ステーキ洋食 Esaki（エサキ）", "addr": "福岡県福岡市城南区鳥飼5-2-39 ダイナコート鳥飼1F", "genre": "ステーキ・洋食", "cats": ["ハンバーグ・ステーキ", "洋食・イタリアン等"], "note": "メモ: 鳥飼", "closed": false, "hasAddr": true, "lat": 33.576057, "lng": 130.371094}, {"id": 141, "area": "城南区", "name": "ぼくの家", "addr": "福岡県福岡市城南区鳥飼7-2-14", "genre": "ラーメン・焼きそば", "cats": ["ラーメン", "うどん・そば", "お好み焼き・鉄板"], "note": "メモ: 鳥飼 別府", "closed": false, "hasAddr": true, "lat": 33.575237, "lng": 130.364014}, {"id": 142, "area": "糸島市", "name": "大衆焼肉 やまにく", "addr": "福岡県糸島市高田5-24-8", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "", "closed": false, "hasAddr": true, "lat": 33.570835, "lng": 130.237305}, {"id": 143, "area": "糸島市", "name": "地鶏 太陽の皿（グローカルホテル糸島1F）", "addr": "福岡県糸島市泊844-1", "genre": "ビュッフェ・地鶏", "cats": ["鶏料理・水炊き", "カフェ・ビュッフェ"], "note": "メモ: 糸島", "closed": false, "hasAddr": true, "lat": 33.577061, "lng": 130.21109}, {"id": 144, "area": "糸島市", "name": "ごはん屋イタル", "addr": "福岡県糸島市本1454", "genre": "定食・和食", "cats": ["和食・カレー・他"], "note": "重複メモあり", "closed": false, "hasAddr": true, "lat": 33.527424, "lng": 130.193008}, {"id": 145, "area": "糸島市", "name": "塚本鮮魚店 本店", "addr": "福岡県糸島市加布里61-1", "genre": "海鮮丼", "cats": ["海鮮・魚"], "note": "重複メモあり", "closed": false, "hasAddr": true, "lat": 33.545731, "lng": 130.16362}, {"id": 146, "area": "糸島市", "name": "伊都国街道 トラヤミートセンター", "addr": "福岡県糸島市末永418-8", "genre": "肉・精肉店", "cats": ["焼肉・肉"], "note": "メモ: とらや ミートセンター", "closed": false, "hasAddr": true, "lat": 33.532658, "lng": 130.261993}, {"id": 147, "area": "糸島市", "name": "ドライブイン鳥 糸島店", "addr": "福岡県糸島市神在1384-2", "genre": "鶏料理", "cats": ["鶏料理・水炊き"], "note": "※マークイズ福岡ももち店もあり", "closed": false, "hasAddr": true, "lat": 33.542248, "lng": 130.176132}, {"id": 148, "area": "糸島市", "name": "森のカフェ 緑の詩", "addr": "福岡県糸島市白糸561", "genre": "カフェ", "cats": ["カフェ・ビュッフェ"], "note": "白糸の森内", "closed": false, "hasAddr": true, "lat": 33.486111, "lng": 130.187637}, {"id": 149, "area": "糸島市", "name": "糸島食堂ほもり", "addr": "福岡県糸島市志摩桜井2431-1", "genre": "海鮮丼", "cats": ["海鮮・魚"], "note": "メモ: 糸島", "closed": false, "hasAddr": true, "lat": 33.619511, "lng": 130.192673}, {"id": 150, "area": "糸島市", "name": "浜焼き 白浜家", "addr": "福岡県糸島市志摩芥屋677-2", "genre": "浜焼き・海鮮", "cats": ["海鮮・魚"], "note": "メモ: 芥屋", "closed": false, "hasAddr": true, "lat": 33.589836, "lng": 130.10759}, {"id": 151, "area": "糸島市", "name": "炉ばた地鶏 山嵐", "addr": "福岡県糸島市志摩芥屋767-1", "genre": "地鶏", "cats": ["鶏料理・水炊き"], "note": "メモ: 糸島", "closed": false, "hasAddr": true, "lat": 33.581432, "lng": 130.110794}, {"id": 152, "area": "糸島市", "name": "ダンザ パデーラ（danza padella）", "addr": "福岡県糸島市福吉5-21-30", "genre": "ビュッフェ・イタリアン", "cats": ["洋食・イタリアン等", "カフェ・ビュッフェ"], "note": "メモ: 糸島", "closed": false, "hasAddr": true, "lat": 33.500378, "lng": 130.07785}, {"id": 153, "area": "糸島市", "name": "かいの 糸島本店", "addr": "福岡県糸島市二丈武118-29", "genre": "ちゃんぽん", "cats": ["ちゃんぽん・皿うどん"], "note": "重複メモあり", "closed": false, "hasAddr": true, "lat": 33.526711, "lng": 130.174103}, {"id": 154, "area": "糸島市", "name": "糸島フリフリチキン 筑前前原店", "addr": "福岡県糸島市前原北2-5-5", "genre": "チキン", "cats": ["鶏料理・水炊き"], "note": "※【閉店情報】閉店済み", "closed": true, "hasAddr": true, "lat": 33.564327, "lng": 130.19133}, {"id": 155, "area": "糸島市", "name": "糸島食堂 本店", "addr": "福岡県糸島市志摩桜井（二見ヶ浦エリア）", "genre": "海鮮丼", "cats": ["海鮮・魚"], "note": "番地は公式確認推奨", "closed": false, "hasAddr": true, "lat": 33.6199, "lng": 130.19397}, {"id": 156, "area": "唐津市（佐賀県）", "name": "唐津シーサイドホテル（ランチ）", "addr": "佐賀県唐津市東唐津4-182", "genre": "ホテルランチ", "cats": ["カフェ・ビュッフェ"], "note": "重複メモあり", "closed": false, "hasAddr": true, "lat": 33.450829, "lng": 129.986938}, {"id": 157, "area": "唐津市（佐賀県）", "name": "中華 大しげ", "addr": "佐賀県唐津市坊主町552-5 離れ", "genre": "中華", "cats": ["中華"], "note": "メモ: 唐津", "closed": false, "hasAddr": true, "lat": 33.451614, "lng": 129.96463}, {"id": 158, "area": "唐津市（佐賀県）", "name": "オーガニックレストラン 木の花", "addr": "佐賀県唐津市半田6042-1", "genre": "レストラン", "cats": ["和食・カレー・他"], "note": "メモ: 唐津 前日予約", "closed": false, "hasAddr": true, "lat": 33.403496, "lng": 130.039001}, {"id": 159, "area": "唐津市（佐賀県）", "name": "そば処 いな葉", "addr": "佐賀県唐津市宇木2530", "genre": "そば", "cats": ["うどん・そば"], "note": "メモ: 唐津", "closed": false, "hasAddr": true, "lat": 33.385021, "lng": 130.021988}, {"id": 160, "area": "唐津市（佐賀県）", "name": "活魚料理 かべしま", "addr": "佐賀県唐津市呼子町加部島260-1", "genre": "海鮮・活魚", "cats": ["海鮮・魚"], "note": "メモ: 唐津", "closed": false, "hasAddr": true, "lat": 33.55574, "lng": 129.881485}, {"id": 161, "area": "唐津市（佐賀県）", "name": "海鮮料理 漁師村（マリンセンターおさかな村隣接）", "addr": "佐賀県唐津市浜玉町浜崎1091-2", "genre": "海鮮・イカ活き造り", "cats": ["海鮮・魚"], "note": "メモ: マリンセンター 漁師村", "closed": false, "hasAddr": true, "lat": 33.448467, "lng": 130.036942}, {"id": 162, "area": "唐津市（佐賀県）", "name": "森のハンバーグ工房 ゆみさんち", "addr": "佐賀県唐津市七山（国道323号沿い）", "genre": "ハンバーグ", "cats": ["ハンバーグ・ステーキ"], "note": "メモ: 七山温泉", "closed": false, "hasAddr": true, "lat": 33.457771, "lng": 130.150009}, {"id": 163, "area": "その他福岡市外", "name": "アシュラン バードハウス", "addr": "福岡県大野城市上大利5-21-1", "genre": "カフェ・施設", "cats": ["カフェ・ビュッフェ"], "note": "株式会社アシュラン敷地内", "closed": false, "hasAddr": true, "lat": 33.513809, "lng": 130.478683}, {"id": 164, "area": "その他福岡市外", "name": "ベーカリー＆カフェ ルコネッサン", "addr": "福岡県大野城市上大利5-18-18", "genre": "ベーカリー・カフェ", "cats": ["カフェ・ビュッフェ"], "note": "", "closed": false, "hasAddr": true, "lat": 33.515163, "lng": 130.476593}, {"id": 165, "area": "その他福岡市外", "name": "ハンバーグマン 春日店", "addr": "福岡県春日市下白水南3-22-1", "genre": "ハンバーグ", "cats": ["ハンバーグ・ステーキ"], "note": "", "closed": false, "hasAddr": true, "lat": 33.52607, "lng": 130.442657}, {"id": 166, "area": "その他福岡市外", "name": "恭やらぁめん 一真", "addr": "福岡県那珂川市西畑904-1", "genre": "ラーメン", "cats": ["ラーメン"], "note": "", "closed": false, "hasAddr": true, "lat": 33.488441, "lng": 130.3909}, {"id": 167, "area": "その他福岡市外", "name": "筑紫野 天拝の郷", "addr": "福岡県筑紫野市天拝坂2-4-3", "genre": "ビュッフェ・温浴", "cats": ["カフェ・ビュッフェ"], "note": "メモ: 予約可", "closed": false, "hasAddr": true, "lat": 33.488331, "lng": 130.497513}, {"id": 168, "area": "その他福岡市外", "name": "きんのつる 大野城店", "addr": "福岡県大野城市御笠川1-6-3", "genre": "とんかつ", "cats": ["とんかつ"], "note": "※橋本店（西区）・新宮店（東区）もあり", "closed": false, "hasAddr": true, "lat": 33.551769, "lng": 130.477875}, {"id": 169, "area": "チェーン・複数店舗・要確認", "name": "ヌルボン", "addr": "（複数店舗：博多駅東・福重・長住・那珂川等）", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "代表店を絞ってピン留め推奨", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 170, "area": "チェーン・複数店舗・要確認", "name": "一九ラーメン", "addr": "（複数店舗：大橋本店・野芥・生の松原等）", "genre": "ラーメン", "cats": ["ラーメン"], "note": "よく行く支店を絞ってピン留め推奨", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 171, "area": "チェーン・複数店舗・要確認", "name": "うちだ屋 姪浜店", "addr": "（西区姪浜エリアのチェーン店）", "genre": "うどん", "cats": ["うどん・そば"], "note": "", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 172, "area": "チェーン・複数店舗・要確認", "name": "資さんうどん", "addr": "（福岡市内多数）", "genre": "うどん", "cats": ["うどん・そば"], "note": "チェーン店", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 173, "area": "チェーン・複数店舗・要確認", "name": "餃子の王将", "addr": "（福岡市内多数）", "genre": "中華", "cats": ["中華"], "note": "チェーン店", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 174, "area": "チェーン・複数店舗・要確認", "name": "大阪王将 西新店", "addr": "（早良区西新エリア）", "genre": "中華", "cats": ["中華"], "note": "チェーン店", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 175, "area": "チェーン・複数店舗・要確認", "name": "来来亭", "addr": "（福岡市内複数店舗）", "genre": "ラーメン", "cats": ["ラーメン"], "note": "チェーン店", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 176, "area": "チェーン・複数店舗・要確認", "name": "とめ手羽", "addr": "（福岡市内複数店舗）", "genre": "居酒屋・手羽先", "cats": ["鶏料理・水炊き"], "note": "メモ: 月火半額 17時から", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 177, "area": "チェーン・複数店舗・要確認", "name": "藤崎 うどん", "addr": "（店名未記載・藤崎エリア）", "genre": "うどん", "cats": ["うどん・そば"], "note": "要確認", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 178, "area": "チェーン・複数店舗・要確認", "name": "天神のうどん", "addr": "（店名未記載・天神エリア）", "genre": "うどん", "cats": ["うどん・そば"], "note": "要確認", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 179, "area": "チェーン・複数店舗・要確認", "name": "市場食堂 海鮮丼 西新", "addr": "（要確認）", "genre": "海鮮丼", "cats": ["海鮮・魚"], "note": "長浜市場食堂との混同の可能性あり", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 180, "area": "チェーン・複数店舗・要確認", "name": "長浜 直売所 海鮮丼 / 回転寿司", "addr": "（長浜鮮魚市場周辺）", "genre": "海鮮丼・寿司", "cats": ["海鮮・魚"], "note": "要確認", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 181, "area": "チェーン・複数店舗・要確認", "name": "焼き肉 3馬力1/2 糸島", "addr": "（糸島エリア）", "genre": "焼肉", "cats": ["焼肉・肉"], "note": "要確認・詳細住所未ヒット", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 182, "area": "チェーン・複数店舗・要確認", "name": "れんが亭 とんかつ 唐津", "addr": "（唐津エリア）", "genre": "とんかつ", "cats": ["とんかつ"], "note": "要確認・詳細住所未ヒット", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 183, "area": "チェーン・複数店舗・要確認", "name": "焼き牡蠣 加布里", "addr": "（糸島市加布里漁港周辺）", "genre": "牡蠣小屋", "cats": ["海鮮・魚"], "note": "特定店舗名なし", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 184, "area": "チェーン・複数店舗・要確認", "name": "マリノア ビュッフェ", "addr": "（西区小戸・旧マリノアシティ福岡）", "genre": "ビュッフェ", "cats": ["カフェ・ビュッフェ"], "note": "要確認", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 185, "area": "チェーン・複数店舗・要確認", "name": "志摩イオン 海鮮丼", "addr": "（糸島市志摩初・イオン糸島周辺）", "genre": "海鮮丼", "cats": ["海鮮・魚"], "note": "要確認", "closed": false, "hasAddr": false, "lat": null, "lng": null}, {"id": 186, "area": "チェーン・複数店舗・要確認", "name": "七山温泉 蕎麦 柚里 / 遊心庵", "addr": "（佐賀県唐津市七山周辺）", "genre": "そば", "cats": ["うどん・そば"], "note": "※七山温泉自体は閉館情報あり", "closed": true, "hasAddr": false, "lat": null, "lng": null}];
+const AREA_ORDER = ["早良区", "西区", "中央区", "博多区", "城南区", "糸島市", "唐津市（佐賀県）", "その他福岡市外", "チェーン・複数店舗・要確認"];
+const AREA_COLORS = {"早良区": "#c94e2a", "西区": "#2b7a78", "中央区": "#3d5a80", "博多区": "#8f3f71", "城南区": "#b58900", "糸島市": "#2e7d32", "唐津市（佐賀県）": "#00838f", "その他福岡市外": "#6d4c41", "チェーン・複数店舗・要確認": "#777777"};
+const CAT_ORDER = ["とんかつ", "ラーメン", "ちゃんぽん・皿うどん", "焼肉・肉", "ハンバーグ・ステーキ", "中華", "海鮮・魚", "うどん・そば", "鶏料理・水炊き", "お好み焼き・鉄板", "洋食・イタリアン等", "カフェ・ビュッフェ", "和食・カレー・他"];
+const STORAGE_KEY = "fukuoka_gourmet_custom_v1";
+
+let state = {
+  cat: "ALL",
+  area: "ALL",
+  q: "",
+  hideClosed: true,
+  view: "both"
+};
+
+// Leaflet map setup (gracefully handle offline)
+let map = null;
+let markerLayer = null;
+let markerById = {};
+const hasLeaflet = typeof L !== "undefined";
+
+if (hasLeaflet) {
+  map = L.map("map", { scrollWheelZoom: true }).setView([33.583, 130.35], 12);
+  const gsiPale = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
+    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
+    maxZoom: 18
+  });
+  const gsiStd = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
+    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
+    maxZoom: 18
+  });
+  gsiPale.addTo(map);
+  L.control.layers({ "淡色地図（見やすい）": gsiPale, "標準地図": gsiStd }).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+} else {
+  document.getElementById("map").innerHTML =
+    '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#6e6357;padding:20px;text-align:center;">地図を読み込むにはインターネット接続が必要です。</div>';
+}
+
+function loadCustom() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+}
+function saveCustom(list) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+function getAllItems() {
+  return [...loadCustom(), ...BASE_DATA];
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.style.display = "none", 2400);
+}
+
+function mapUrl(item) {
+  const query = item.hasAddr ? `${item.name} ${item.addr}` : `${item.name} 福岡`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function matchesFilters(item, ignoreCat = false, ignoreArea = false) {
+  if (state.hideClosed && item.closed) return false;
+  if (!ignoreCat && state.cat !== "ALL" && !item.cats.includes(state.cat)) return false;
+  if (!ignoreArea && state.area !== "ALL" && item.area !== state.area) return false;
+  if (state.q) {
+    const hay = `${item.name} ${item.area} ${item.addr} ${item.genre} ${item.note}`.toLowerCase();
+    if (!hay.includes(state.q.toLowerCase())) return false;
+  }
+  return true;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function updateMapMarkers(filtered) {
+  if (!hasLeaflet || !map) {
+    document.getElementById("pinCount").textContent = "0";
+    return;
+  }
+  markerLayer.clearLayers();
+  markerById = {};
+  const pts = [];
+
+  filtered.forEach(item => {
+    if (item.lat == null || item.lng == null) return;
+    const color = item.closed ? "#999999" : (AREA_COLORS[item.area] || "#c94e2a");
+    const marker = L.circleMarker([item.lat, item.lng], {
+      radius: 8,
+      fillColor: color,
+      color: "#ffffff",
+      weight: 2,
+      opacity: 1,
+      fillOpacity: 0.92
+    });
+    const popHtml = `
+      <div class="pop-title">${escapeHtml(item.name)}</div>
+      <div class="pop-meta">${escapeHtml(item.area)} ／ ${escapeHtml(item.genre)}${item.closed ? "（閉店・閉館）" : ""}</div>
+      <div>${escapeHtml(item.addr)}</div>
+      ${item.note ? `<div style="margin-top:4px;color:#554c42;font-size:0.75rem;">${escapeHtml(item.note)}</div>` : ""}
+      <a class="pop-link" href="${mapUrl(item)}" target="_blank" rel="noopener">Googleマップで開く →</a>
+    `;
+    marker.bindPopup(popHtml);
+    marker.addTo(markerLayer);
+    markerById[String(item.id)] = marker;
+    pts.push([item.lat, item.lng]);
+  });
+
+  document.getElementById("pinCount").textContent = pts.length;
+
+  if (pts.length === 1) {
+    map.setView(pts[0], 15, { animate: true });
+  } else if (pts.length > 1) {
+    map.fitBounds(pts, { padding: [32, 32], maxZoom: 15 });
+  }
+}
+
+window.focusOnMap = function(id) {
+  const marker = markerById[String(id)];
+  if (!marker || !map) {
+    showToast("このお店は地図ピンがありません");
+    return;
+  }
+  if (state.view === "list") {
+    setView("both");
+  }
+  document.getElementById("mapPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => {
+    map.invalidateSize();
+    map.setView(marker.getLatLng(), 16, { animate: true });
+    marker.openPopup();
+  }, 260);
+};
+
+function setView(v) {
+  state.view = v;
+  document.body.className = "view-" + v;
+  document.querySelectorAll(".view-tab").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.view === v);
+  });
+  if (hasLeaflet && map && v !== "list") {
+    setTimeout(() => map.invalidateSize(), 120);
+  }
+}
+
+function render() {
+  const all = getAllItems();
+  const custom = loadCustom();
+  document.getElementById("btnCopyCustom").style.display = custom.length > 0 ? "inline-block" : "none";
+
+  // Category chips
+  const catBase = all.filter(it => matchesFilters(it, true, false));
+  const catWrap = document.getElementById("catChips");
+  catWrap.innerHTML = "";
+  const allCatBtn = document.createElement("button");
+  allCatBtn.className = "chip" + (state.cat === "ALL" ? " active" : "");
+  allCatBtn.innerHTML = `すべて <span class="cnt">${catBase.length}</span>`;
+  allCatBtn.onclick = () => { state.cat = "ALL"; render(); };
+  catWrap.appendChild(allCatBtn);
+
+  CAT_ORDER.forEach(c => {
+    const count = catBase.filter(it => it.cats.includes(c)).length;
+    const btn = document.createElement("button");
+    btn.className = "chip" + (state.cat === c ? " active" : "");
+    btn.innerHTML = `${escapeHtml(c)} <span class="cnt">${count}</span>`;
+    btn.onclick = () => { state.cat = (state.cat === c ? "ALL" : c); render(); };
+    catWrap.appendChild(btn);
+  });
+
+  // Area chips
+  const areaBase = all.filter(it => matchesFilters(it, false, true));
+  const areaWrap = document.getElementById("areaChips");
+  areaWrap.innerHTML = "";
+  const allAreaBtn = document.createElement("button");
+  allAreaBtn.className = "chip area" + (state.area === "ALL" ? " active" : "");
+  if (state.area === "ALL") allAreaBtn.style.background = "#3d5a80";
+  allAreaBtn.innerHTML = `すべて <span class="cnt">${areaBase.length}</span>`;
+  allAreaBtn.onclick = () => { state.area = "ALL"; render(); };
+  areaWrap.appendChild(allAreaBtn);
+
+  AREA_ORDER.forEach(a => {
+    const count = areaBase.filter(it => it.area === a).length;
+    const color = AREA_COLORS[a] || "#3d5a80";
+    const btn = document.createElement("button");
+    const isActive = state.area === a;
+    btn.className = "chip area" + (isActive ? " active" : "");
+    if (isActive) btn.style.background = color;
+    btn.innerHTML = `<span class="dot" style="background:${color};"></span>${escapeHtml(a)} <span class="cnt">${count}</span>`;
+    btn.onclick = () => { state.area = (isActive ? "ALL" : a); render(); };
+    areaWrap.appendChild(btn);
+  });
+
+  const filtered = all.filter(it => matchesFilters(it));
+  document.getElementById("resultCount").textContent = filtered.length;
+
+  const activeParts = [];
+  if (state.cat !== "ALL") activeParts.push(`ジャンル：${state.cat}`);
+  if (state.area !== "ALL") activeParts.push(`エリア：${state.area}`);
+  if (state.q) activeParts.push(`検索：「${state.q}」`);
+  document.getElementById("activeFilterText").textContent = activeParts.join(" ／ ");
+
+  updateMapMarkers(filtered);
+
+  const grid = document.getElementById("cardGrid");
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty">条件に一致するお店がありません。「条件クリア」を押すか別の条件を試してください。</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(item => {
+    const areaColor = AREA_COLORS[item.area] || "#3d5a80";
+    const hasPin = item.lat != null && item.lng != null;
+    return `
+      <article class="card ${item.closed ? "is-closed" : ""}">
+        <h2 class="card-title">${escapeHtml(item.name)}</h2>
+        <div class="badges">
+          <span class="badge badge-area" style="background:${areaColor};">${escapeHtml(item.area)}</span>
+          <span class="badge badge-genre">${escapeHtml(item.genre)}</span>
+          ${item.closed ? '<span class="badge badge-closed">閉店・閉館</span>' : ""}
+          ${item.custom ? '<span class="badge badge-custom">仮メモ追加</span>' : ""}
+        </div>
+        <div class="card-addr">${escapeHtml(item.addr)}</div>
+        ${item.note ? `<div class="card-note">${escapeHtml(item.note)}</div>` : ""}
+        <div class="card-actions">
+          ${hasPin ? `<button class="btn-focus" onclick="focusOnMap('${item.id}')">この地図で見る</button>` : ""}
+          <a class="btn-map" href="${mapUrl(item)}" target="_blank" rel="noopener">Googleマップ</a>
+          ${item.custom ? `<button class="btn-del" onclick="deleteCustom('${item.id}')">削除</button>` : ""}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+window.deleteCustom = function(id) {
+  const next = loadCustom().filter(it => String(it.id) !== String(id));
+  saveCustom(next);
+  showToast("仮メモを削除しました");
+  render();
+};
+
+document.querySelectorAll(".view-tab").forEach(btn => {
+  btn.addEventListener("click", () => setView(btn.dataset.view));
+});
+document.getElementById("searchInput").addEventListener("input", e => {
+  state.q = e.target.value.trim();
+  render();
+});
+document.getElementById("hideClosed").addEventListener("change", e => {
+  state.hideClosed = e.target.checked;
+  render();
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  state = { ...state, cat: "ALL", area: "ALL", q: "", hideClosed: true };
+  document.getElementById("searchInput").value = "";
+  document.getElementById("hideClosed").checked = true;
+  render();
+});
+
+// Modal
+const backdrop = document.getElementById("modalBackdrop");
+const mCat = document.getElementById("mCat");
+const mArea = document.getElementById("mArea");
+CAT_ORDER.forEach(c => {
+  const opt = document.createElement("option");
+  opt.value = c; opt.textContent = c;
+  mCat.appendChild(opt);
+});
+AREA_ORDER.forEach(a => {
+  const opt = document.createElement("option");
+  opt.value = a; opt.textContent = a;
+  mArea.appendChild(opt);
+});
+
+document.getElementById("btnOpenModal").addEventListener("click", () => {
+  backdrop.classList.add("open");
+  document.getElementById("mName").focus();
+});
+document.getElementById("btnCloseModal").addEventListener("click", () => backdrop.classList.remove("open"));
+backdrop.addEventListener("click", e => {
+  if (e.target === backdrop) backdrop.classList.remove("open");
+});
+
+document.getElementById("btnSaveCustom").addEventListener("click", () => {
+  const name = document.getElementById("mName").value.trim();
+  if (!name) {
+    alert("店名を入力してください");
+    return;
+  }
+  const cat = mCat.value;
+  const area = mArea.value;
+  const note = document.getElementById("mNote").value.trim();
+  const list = loadCustom();
+  list.unshift({
+    id: "c_" + Date.now(),
+    area,
+    name,
+    addr: "（未調査・仮メモ）",
+    genre: cat,
+    cats: [cat],
+    note: note || "仮メモから追加",
+    closed: false,
+    hasAddr: false,
+    lat: null,
+    lng: null,
+    custom: true
+  });
+  saveCustom(list);
+  document.getElementById("mName").value = "";
+  document.getElementById("mNote").value = "";
+  backdrop.classList.remove("open");
+  showToast(`「${name}」を仮メモに追加しました`);
+  render();
+});
+
+document.getElementById("btnCopyCustom").addEventListener("click", () => {
+  const custom = loadCustom();
+  const txt = custom.map(c => `・${c.name}（${c.area} / ${c.genre}）${c.note && c.note !== "仮メモから追加" ? " " + c.note : ""}`).join("\n");
+  navigator.clipboard.writeText(txt).then(() => {
+    showToast("追加分をコピーしました！チャットに貼ってください");
+  }).catch(() => {
+    prompt("以下をコピーしてください：", txt);
+  });
+});
+
+render();
+</script>
+</body>
+</html>

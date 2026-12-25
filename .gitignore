@@ -1,0 +1,11 @@
+.netlify/
+_scripts/
+*.md
+*.csv
+*.py
+*.json
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
