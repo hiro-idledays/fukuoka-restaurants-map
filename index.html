@@ -56,7 +56,7 @@
     box-shadow: 0 2px 12px rgba(0,0,0,0.14);
   }
   .header-inner {
-    max-width: 1400px;
+    max-width: 100%;
     margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
@@ -104,9 +104,9 @@
   .btn-ghost:hover { background: rgba(255,255,255,0.2); }
 
   main {
-    max-width: 1400px;
+    max-width: 100%;
     margin: 0 auto;
-    padding: 14px 16px calc(52px + var(--notice-h));
+    padding: 14px 16px calc(68px + var(--notice-h));
   }
 
   .panel {
@@ -352,7 +352,7 @@
       margin-bottom: 0;
     }
     body.view-both #map {
-      height: calc(100vh - 180px - var(--notice-h));
+      height: calc(100vh - 180px);
       min-height: 460px;
     }
     body.view-both .grid {
@@ -529,7 +529,7 @@
   .btn-back-to-map {
     position: fixed;
     right: 14px;
-    bottom: calc(14px + var(--notice-h));
+    bottom: 66px;
     background: #2d2520;
     color: #fff;
     border: 1px solid rgba(255,255,255,0.2);
@@ -689,14 +689,13 @@
         <div class="style-tabs" role="group" aria-label="地図スタイル切替">
           <button class="style-tab active" data-style="bright">淡色</button>
           <button class="style-tab" data-style="positron">シンプル</button>
-          <button class="style-tab" data-style="gsi">地理院</button>
         </div>
         <button class="btn-locate" id="btnLocate" title="現在地を表示">現在地</button>
       </div>
       <div id="map"></div>
       <div class="map-footer">
-        <span>※ ピンや店名をクリックすると該当カードと連動します。</span>
-        <span>OpenFreeMap / 国土地理院</span>
+        <span>※ ピンや店名をクリックすると該当カードと連動します。数字の丸をクリックすると展開します。</span>
+        <span>OpenFreeMap</span>
       </div>
     </section>
 
@@ -747,28 +746,7 @@ const STORAGE_KEY = "fukuoka_gourmet_custom_v1";
 
 const MAP_STYLES = {
   bright: "https://tiles.openfreemap.org/styles/bright",
-  positron: "https://tiles.openfreemap.org/styles/positron",
-  gsi: {
-    version: 8,
-    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-    sources: {
-      "gsi-pale": {
-        type: "raster",
-        tiles: ["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"],
-        tileSize: 256,
-        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>'
-      }
-    },
-    layers: [
-      {
-        id: "gsi-pale-layer",
-        type: "raster",
-        source: "gsi-pale",
-        minzoom: 0,
-        maxzoom: 19
-      }
-    ]
-  }
+  positron: "https://tiles.openfreemap.org/styles/positron"
 };
 
 let state = {
@@ -782,7 +760,7 @@ let state = {
 };
 
 let map = null;
-let mapLoaded = false;
+let mapReady = false;
 let currentPopup = null;
 let currentLocation = null; // [lng, lat]
 let lastFiltered = [];
@@ -883,12 +861,12 @@ function buildLocationGeoJson() {
 }
 
 function localizeMapLabels() {
-  if (!map || state.mapStyle === "gsi") return;
+  if (!map) return;
   const style = map.getStyle();
   if (!style || !style.layers) return;
   style.layers.forEach(layer => {
     if (layer.type !== "symbol") return;
-    if (layer.id === "shops-label") return;
+    if (layer.id === "shops-label" || layer.id === "cluster-count") return;
     const tf = map.getLayoutProperty(layer.id, "text-field");
     if (!tf) return;
     const tfStr = JSON.stringify(tf);
@@ -911,10 +889,59 @@ function setupMapLayers() {
   if (!map.getSource("shops")) {
     map.addSource("shops", {
       type: "geojson",
-      data: buildGeoJson(lastFiltered)
+      data: buildGeoJson(lastFiltered),
+      cluster: true,
+      clusterMaxZoom: 14,
+      clusterRadius: 44
     });
   } else {
     map.getSource("shops").setData(buildGeoJson(lastFiltered));
+  }
+
+  if (!map.getLayer("clusters")) {
+    map.addLayer({
+      id: "clusters",
+      type: "circle",
+      source: "shops",
+      filter: ["has", "point_count"],
+      paint: {
+        "circle-color": [
+          "step",
+          ["get", "point_count"],
+          "#3d5a80",
+          10, "#c94e2a",
+          30, "#8f3f71"
+        ],
+        "circle-radius": [
+          "step",
+          ["get", "point_count"],
+          16,
+          10, 20,
+          30, 25
+        ],
+        "circle-stroke-width": 2.5,
+        "circle-stroke-color": "#ffffff",
+        "circle-opacity": 0.94
+      }
+    });
+  }
+
+  if (!map.getLayer("cluster-count")) {
+    map.addLayer({
+      id: "cluster-count",
+      type: "symbol",
+      source: "shops",
+      filter: ["has", "point_count"],
+      layout: {
+        "text-field": ["get", "point_count_abbreviated"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 12.5,
+        "text-allow-overlap": true
+      },
+      paint: {
+        "text-color": "#ffffff"
+      }
+    });
   }
 
   if (!map.getLayer("shops-circle")) {
@@ -922,6 +949,7 @@ function setupMapLayers() {
       id: "shops-circle",
       type: "circle",
       source: "shops",
+      filter: ["!", ["has", "point_count"]],
       paint: {
         "circle-color": ["get", "color"],
         "circle-radius": [
@@ -952,6 +980,7 @@ function setupMapLayers() {
       id: "shops-label",
       type: "symbol",
       source: "shops",
+      filter: ["!", ["has", "point_count"]],
       layout: {
         "text-field": ["get", "name"],
         "text-font": ["Noto Sans Bold"],
@@ -1006,11 +1035,16 @@ function setupMapLayers() {
     });
   }
 
-  // Restore selected feature-state after style reload
+  // Restore selected feature-state & popup after style reload
   if (state.selectedId != null && Number.isFinite(Number(state.selectedId))) {
     try {
       map.setFeatureState({ source: "shops", id: Number(state.selectedId) }, { selected: true });
     } catch {}
+    const selItem = itemById[String(state.selectedId)];
+    if (selItem && selItem.lat != null && selItem.lng != null && state._reopenPopupAfterStyle) {
+      state._reopenPopupAfterStyle = false;
+      openShopPopup(selItem);
+    }
   }
 }
 
@@ -1041,14 +1075,14 @@ function setSelectedShop(id, options = { scrollCard: false, fly: false, openPopu
   state.selectedId = id;
 
   // Clear previous feature-state
-  if (map && mapLoaded && map.getSource("shops") && prevId != null && Number.isFinite(Number(prevId))) {
+  if (map && mapReady && map.getSource("shops") && prevId != null && Number.isFinite(Number(prevId))) {
     try {
       map.setFeatureState({ source: "shops", id: Number(prevId) }, { selected: false });
     } catch {}
   }
 
   // Apply new feature-state
-  if (map && mapLoaded && map.getSource("shops") && id != null && Number.isFinite(Number(id))) {
+  if (map && mapReady && map.getSource("shops") && id != null && Number.isFinite(Number(id))) {
     try {
       map.setFeatureState({ source: "shops", id: Number(id) }, { selected: true });
     } catch {}
@@ -1071,7 +1105,7 @@ function setSelectedShop(id, options = { scrollCard: false, fly: false, openPopu
     if (options.fly) {
       map.flyTo({
         center: [item.lng, item.lat], // [lng, lat]
-        zoom: Math.max(map.getZoom(), 15),
+        zoom: Math.max(map.getZoom(), 15.5), // clusterMaxZoom(14) より大きくズームして展開
         speed: 1.25,
         essential: true
       });
@@ -1083,17 +1117,27 @@ function setSelectedShop(id, options = { scrollCard: false, fly: false, openPopu
 }
 
 function fitToFiltered(items) {
-  if (!map || !mapLoaded) return;
+  if (!map || !mapReady) return;
   const pts = items.filter(it => it.lat != null && it.lng != null);
   document.getElementById("pinCount").textContent = pts.length;
   if (pts.length === 0) return;
   if (pts.length === 1) {
-    map.flyTo({ center: [pts[0].lng, pts[0].lat], zoom: 15, duration: 500 });
+    map.flyTo({ center: [pts[0].lng, pts[0].lat], zoom: 15.5, duration: 500 });
     return;
   }
   const bounds = new maplibregl.LngLatBounds();
   pts.forEach(p => bounds.extend([p.lng, p.lat])); // [lng, lat]
-  map.fitBounds(bounds, { padding: 42, maxZoom: 15, duration: 500 });
+  map.fitBounds(bounds, { padding: 44, maxZoom: 15.5, duration: 500 });
+}
+
+function ensureMapLayersAndLabels() {
+  mapReady = true;
+  localizeMapLabels();
+  setupMapLayers();
+  if (lastFiltered.length > 0 && !state._initialFitDone) {
+    state._initialFitDone = true;
+    fitToFiltered(lastFiltered);
+  }
 }
 
 function initMap() {
@@ -1113,15 +1157,29 @@ function initMap() {
 
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
-  map.on("style.load", () => {
-    mapLoaded = true;
-    localizeMapLabels();
-    setupMapLayers();
-    if (lastFiltered.length > 0 && !state._initialFitDone) {
-      state._initialFitDone = true;
-      fitToFiltered(lastFiltered);
+  map.on("style.load", ensureMapLayersAndLabels);
+  map.on("load", ensureMapLayersAndLabels);
+  // 万一スタイル切替後にソースが消えていれば idle で安全に復元
+  map.on("idle", () => {
+    if (!map) return;
+    if (!map.getSource("shops") || !map.getSource("user-location")) {
+      ensureMapLayersAndLabels();
     }
   });
+
+  // クラスタークリックで展開ズーム
+  const onClusterClick = e => {
+    const features = map.queryRenderedFeatures(e.point, { layers: ["clusters"] });
+    if (!features.length) return;
+    const clusterId = features[0].properties.cluster_id;
+    const coords = features[0].geometry.coordinates;
+    map.getSource("shops").getClusterExpansionZoom(clusterId, (err, zoom) => {
+      if (err) return;
+      map.easeTo({ center: coords, zoom: zoom + 0.5 });
+    });
+  };
+  map.on("click", "clusters", onClusterClick);
+  map.on("click", "cluster-count", onClusterClick);
 
   const onShopClick = e => {
     if (!e.features || !e.features.length) return;
@@ -1136,26 +1194,28 @@ function initMap() {
 
   const onEnter = () => { map.getCanvas().style.cursor = "pointer"; };
   const onLeave = () => { map.getCanvas().style.cursor = ""; };
-  map.on("mouseenter", "shops-circle", onEnter);
-  map.on("mouseleave", "shops-circle", onLeave);
-  map.on("mouseenter", "shops-label", onEnter);
-  map.on("mouseleave", "shops-label", onLeave);
+  ["clusters", "cluster-count", "shops-circle", "shops-label"].forEach(layerId => {
+    map.on("mouseenter", layerId, onEnter);
+    map.on("mouseleave", layerId, onLeave);
+  });
 }
 
 function switchMapStyle(styleKey) {
   if (!map || !MAP_STYLES[styleKey] || state.mapStyle === styleKey) return;
   state.mapStyle = styleKey;
+  state._reopenPopupAfterStyle = Boolean(currentPopup && state.selectedId != null);
   document.querySelectorAll(".style-tab").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.style === styleKey);
   });
-  mapLoaded = false;
-  map.setStyle(MAP_STYLES[styleKey]);
+  mapReady = false;
+  // diff: false を必須指定（同一 OpenFreeMap 系切替で style.load を確実に再発火させる）
+  map.setStyle(MAP_STYLES[styleKey], { diff: false });
 }
 
 function updateMapData(filtered, shouldFit = true) {
   const pts = filtered.filter(it => it.lat != null && it.lng != null);
   document.getElementById("pinCount").textContent = pts.length;
-  if (!map || !mapLoaded || !map.getSource("shops")) return;
+  if (!map || !mapReady || !map.getSource("shops")) return;
   map.getSource("shops").setData(buildGeoJson(filtered));
   if (state.selectedId != null && Number.isFinite(Number(state.selectedId))) {
     const stillVisible = filtered.some(it => String(it.id) === String(state.selectedId));
@@ -1350,7 +1410,7 @@ document.getElementById("btnLocate").addEventListener("click", () => {
     const lng = pos.coords.longitude;
     const lat = pos.coords.latitude;
     currentLocation = [lng, lat]; // [lng, lat]
-    if (map && mapLoaded && map.getSource("user-location")) {
+    if (map && mapReady && map.getSource("user-location")) {
       map.getSource("user-location").setData(buildLocationGeoJson());
       map.flyTo({ center: [lng, lat], zoom: 14, essential: true });
     }
